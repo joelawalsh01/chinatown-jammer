@@ -1,0 +1,79 @@
+/*
+VOICE: loud, sunny street-skate arcade; Chinatown lantern red and gold, derby pink.
+IDEA: a hand-painted shop sign / roller-derby bout poster wrapped around a cel-shaded 3D city.
+PICTURE: the live 3D game fills the screen; menus float over the orbiting city.
+COLOUR and TYPE: lantern red #d8232a dominant, gold #ffd34d support, jade #1f8a6a and derby pink #ff4fa0 accents; Bungee display, Rubik body.
+LAYOUT: full-bleed canvas, HUD in the four corners, one centered panel for menus.
+*/
+:root { color-scheme: dark; --red: #d8232a; --gold: #ffd34d; --jade: #1f8a6a; --pink: #ff4fa0; --ink: #15111c; --paper: #fff6e6; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1b0e16; color: var(--paper); font: 16px/1.5 Rubik, system-ui, sans-serif; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+[hidden] { display: none !important; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+#loading { position: fixed; inset: 0; display: grid; place-items: center; font: 28px Bungee, sans-serif; color: var(--gold); background: #1b0e16; }
+
+/* ---------- HUD ---------- */
+#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 3px 0 var(--ink); }
+.tl { position: absolute; left: 18px; top: 14px; }
+.score { font: 44px/1 Bungee, sans-serif; color: var(--paper); -webkit-text-stroke: 2px var(--ink); }
+.lvl { font-weight: 800; color: var(--gold); font-size: 15px; }
+.tr { position: absolute; right: 18px; top: 14px; text-align: right; }
+.money { font: 34px/1 Bungee, sans-serif; color: #7dff9a; -webkit-text-stroke: 2px var(--ink); }
+.timer { font: 28px/1.2 Bungee, sans-serif; color: var(--gold); -webkit-text-stroke: 1.5px var(--ink); }
+.tools { position: absolute; right: 18px; top: 96px; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+.tool { font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #15111caa; border: 2px solid #ffffff33; color: #ffffff88; text-shadow: none; }
+.tool.got { background: var(--c); color: var(--ink); border-color: var(--ink); box-shadow: 0 3px 0 var(--ink); }
+.fx { position: absolute; left: 18px; top: 86px; display: flex; flex-direction: column; gap: 6px; }
+.chip { position: relative; overflow: hidden; font-size: 14px; font-weight: 800; padding: 4px 12px 7px; border-radius: 8px; background: var(--red); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); text-shadow: none; }
+.chip i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gold); }
+.trick { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%) scale(.9); text-align: center; opacity: 0; transition: opacity .2s, transform .2s; width: min(90vw, 760px); }
+.trick.on { opacity: 1; transform: translateX(-50%) scale(1); }
+.trick.pop { animation: pop .35s ease-out; }
+#trickNames { font: 26px/1.15 Bungee, sans-serif; color: var(--gold); -webkit-text-stroke: 1.5px var(--ink); text-wrap: balance; }
+#trickPts { font: 800 20px Rubik, sans-serif; color: var(--paper); }
+.trick.bad #trickNames { color: #ff6b6b; }
+@keyframes pop { from { transform: translateX(-50%) scale(1.4); } }
+.toast { position: absolute; left: 50%; top: 18px; transform: translate(-50%, -20px); opacity: 0; transition: .25s; background: var(--paper); color: var(--ink); text-shadow: none; font-weight: 800; padding: 8px 18px; border-radius: 10px; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); max-width: min(80vw, 560px); text-align: center; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+.speed { position: absolute; right: 18px; bottom: 44px; display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13px; }
+.speed div { width: 160px; height: 12px; border: 2px solid var(--ink); border-radius: 99px; background: #15111c99; overflow: hidden; }
+.speed i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), var(--pink)); }
+.hint { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 13px; color: #fff6e6cc; }
+
+/* ---------- Menus ---------- */
+.overlay { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow-y: auto;
+  background: radial-gradient(ellipse at 30% 20%, #d8232a55, transparent 60%), linear-gradient(180deg, #15111c22, #15111ccc); }
+.panel { position: relative; width: min(680px, 100%); background: var(--paper); color: var(--ink); border: 4px solid var(--ink); border-radius: 18px; padding: clamp(20px, 4vw, 36px); box-shadow: 10px 10px 0 var(--ink); }
+.panel.small { width: min(440px, 100%); text-align: center; }
+.mark { position: absolute; right: -14px; top: -22px; writing-mode: vertical-rl; font: 900 30px/1 "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; background: var(--red); color: var(--gold); padding: 14px 10px; border: 4px solid var(--ink); border-radius: 10px; box-shadow: 5px 5px 0 var(--ink); }
+h1 { font: 52px/1.0 Bungee, sans-serif; margin: 0 0 10px; color: var(--red); text-wrap: balance; }
+h1 span { color: var(--pink); -webkit-text-stroke: 2px var(--ink); }
+h2 { font: 36px/1.05 Bungee, sans-serif; margin: 0 0 8px; color: var(--red); }
+.sub { margin: 0 0 18px; max-width: 60ch; }
+.levels { display: grid; gap: 10px; margin-bottom: 18px; }
+.level { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; text-align: left; background: var(--gold); color: var(--ink); border: 3px solid var(--ink); border-radius: 12px; padding: 12px 16px; box-shadow: 0 5px 0 var(--ink); transition: transform .1s, box-shadow .1s; min-height: 44px; }
+.level:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--ink); }
+.level:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+.level .n { grid-row: span 2; font: 34px/1 Bungee, sans-serif; color: var(--red); align-self: center; }
+.level strong { font: 20px/1.2 Bungee, sans-serif; }
+.level small { font-size: 14px; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px 16px; margin: 0 0 12px; }
+.controls div { display: flex; gap: 10px; align-items: baseline; }
+.controls dt { font-weight: 900; background: var(--ink); color: var(--paper); border-radius: 6px; padding: 1px 8px; font-size: 13px; white-space: nowrap; }
+.controls dd { margin: 0; font-size: 14px; }
+.tip { margin: 0; font-size: 14px; color: #5a4a5a; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 18px; }
+.stats div { background: #15111c0d; border-radius: 10px; padding: 8px; }
+.stats dt { font-size: 13px; font-weight: 800; color: #5a4a5a; }
+.stats dd { margin: 0; font: 22px Bungee, sans-serif; color: var(--red); }
+.btns { display: grid; gap: 10px; }
+.btns button { min-height: 46px; font-weight: 900; font-size: 17px; background: var(--red); color: var(--paper); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 5px 0 var(--ink); }
+.btns button.ghost { background: transparent; color: var(--ink); box-shadow: none; }
+@media (max-width: 600px) {
+  h1 { font-size: 38px; } .score { font-size: 32px; } .money { font-size: 26px; }
+  .tools { top: 78px; } .hint { display: none; } .mark { font-size: 22px; right: -6px; }
+}
+@media (prefers-reduced-motion: reduce) { .trick, .toast, .level { transition: none; animation: none; } }

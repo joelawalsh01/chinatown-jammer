@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chinatown Jammer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" hidden>
+  <div class="tl">
+    <div class="score" id="score">0</div>
+    <div class="lvl" id="lvlName"></div>
+  </div>
+  <div class="tr">
+    <div class="money" id="money">$0</div>
+    <div class="timer" id="timer" hidden></div>
+  </div>
+  <div class="tools" id="tools"></div>
+  <div class="fx" id="fx"></div>
+  <div class="trick" id="trick"><div id="trickNames"></div><div id="trickPts"></div></div>
+  <div class="toast" id="toast"></div>
+  <div class="speed"><span>Speed</span><div><i id="speedBar"></i></div></div>
+  <div class="hint">WASD skate · Space jump · Shift grind · ← → spin · ↑ ↓ flip · Esc pause · M sound</div>
+</div>
+
+<div id="menu" class="overlay">
+  <div class="panel">
+    <div class="mark">中國城</div>
+    <h1>Chinatown<br><span>Jammer</span></h1>
+    <p class="sub">Lace up your quads. Grind the Metro, flip off random ramps, and hunt down every skate tool hidden around L.A. Chinatown. Dim sum, dumplings and boba power you up.</p>
+    <div id="levelList" class="levels"></div>
+    <dl class="controls">
+      <div><dt>W A S D</dt><dd>Push, steer, brake</dd></div>
+      <div><dt>Space</dt><dd>Jump (and hop off rails)</dd></div>
+      <div><dt>Shift</dt><dd>Hold near a rail to grind</dd></div>
+      <div><dt>← →</dt><dd>Hold in the air to spin</dd></div>
+      <div><dt>↑ ↓</dt><dd>Hold in the air to flip</dd></div>
+      <div><dt>R</dt><dd>Back to the start point</dd></div>
+    </dl>
+    <p class="tip">Chain tricks without touching down too long to build a combo multiplier. Land flips on your wheels or you'll bail.</p>
+  </div>
+</div>
+
+<div id="pause" class="overlay" hidden>
+  <div class="panel small">
+    <h2>Paused</h2>
+    <div class="btns">
+      <button onclick="CS.engine.togglePause()">Resume</button>
+      <button onclick="CS.engine.replay()">Restart level</button>
+      <button class="ghost" onclick="CS.engine.showMenu()">Main menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="results" class="overlay" hidden>
+  <div class="panel small">
+    <h2 id="resTitle">Kit complete!</h2>
+    <p class="sub" id="resSub"></p>
+    <dl class="stats" id="resStats"></dl>
+    <div class="btns">
+      <button id="btnNext" onclick="CS.engine.next()">Next level</button>
+      <button id="btnKeep" onclick="CS.engine.keep()">Keep skating</button>
+      <button onclick="CS.engine.replay()">Replay</button>
+      <button class="ghost" onclick="CS.engine.showMenu()">Main menu</button>
+    </div>
+  </div>
+</div>
+
+<div id="loading">Loading Chinatown…</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/items.js"></script>
+<script src="js/models.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/engine.js"></script>
+<!-- LEVELS: add one <script> per level file. They appear in the menu in this order. -->
+<script src="levels/01-chinatown-golden-hour.js"></script>
+<script src="levels/02-night-market.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
