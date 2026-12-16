@@ -33,10 +33,12 @@
     skater: { jersey: '#1f8a6a', number: '18', socks: '#ffd34d', wheels: '#ff4fa0', star: '#ff4fa0' },
     skyline: { dir: [0, -1] },
     clouds: 6,
+    pedestrians: 40,
 
     streets: [
-      { x1: 0, z1: -92, x2: 0, z2: 92, w: 10 },
-      { x1: -92, z1: 0, x2: 92, z2: 0, w: 10 },
+      // The market streets are closed to traffic: no parked cars, and people walk in the road.
+      { x1: 0, z1: -92, x2: 0, z2: 92, w: 10, cars: false, name: 'GIN LING WAY' },
+      { x1: -92, z1: 0, x2: 92, z2: 0, w: 10, cars: false },
     ],
     buildings: [
       K.buildingRow({ axis: 'z', at: 14, out: 1, from: -88, to: -10, seed: 41, height: [8, 14] }),

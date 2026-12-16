@@ -71,6 +71,87 @@ window.CS = window.CS || {};
     return m;
   };
 
+  // ---------- Batching ----------
+  // Flat-colored toon meshes can share one vertex-colored material, so they merge together.
+  let vcMat;
+  const VC = () => vcMat || (vcMat = new T.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: gradient() }));
+  const plain = m => m.isMeshToonMaterial && !m.map && !m.emissiveMap && m.emissive.getHex() === 0 && !m.polygonOffset && !m.transparent && !m.vertexColors;
+  // parts: [{ geo, matrix, color? }] → one BufferGeometry (with a color attribute when colors are given)
+  function merge(parts, colors) {
+    let n = 0;
+    const geos = parts.map(p => {
+      const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
+      g.applyMatrix4(p.matrix);
+      n += g.attributes.position.count;
+      return g;
+    });
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = colors ? new Float32Array(n * 3) : null;
+    let i = 0;
+    geos.forEach((g, k) => {
+      const a = g.attributes, c = a.position.count;
+      pos.set(a.position.array, i * 3);
+      if (a.normal) nor.set(a.normal.array, i * 3);
+      if (a.uv) uv.set(a.uv.array, i * 2);
+      if (col) { const cc = parts[k].color; for (let v = 0; v < c; v++) col.set([cc.r, cc.g, cc.b], (i + v) * 3); }
+      i += c;
+      g.dispose();
+    });
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new T.BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    if (col) geo.setAttribute('color', new T.BufferAttribute(col, 3));
+    geo.computeBoundingSphere();
+    return geo;
+  }
+  const partOf = (o, matrix) => ({ geo: o.geometry, matrix, color: o.material.color });
+
+  // Merge all static meshes under `root`, one mesh per material and map cell. Objects flagged
+  // userData.dynamic (pickups, trains, people, clouds) are left alone, with their children.
+  CS.batchStatic = (root, cell = 40) => {
+    root.updateMatrixWorld(true);
+    const groups = new Map(), hits = [];
+    const visit = o => {
+      if (o.userData.dynamic) return;
+      if (o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material) && o.geometry.attributes.position) {
+        hits.push(o);
+        const e = o.matrixWorld.elements, vc = plain(o.material);
+        const k = (vc ? 'vc' : o.material.uuid) + '|' + Math.floor(e[12] / cell) + ',' + Math.floor(e[14] / cell);
+        let g = groups.get(k);
+        if (!g) groups.set(k, g = { mat: vc ? VC() : o.material, vc, list: [] });
+        g.list.push(partOf(o, o.matrixWorld));
+      }
+      o.children.forEach(visit);
+    };
+    root.children.slice().forEach(visit);
+    hits.forEach(o => o.parent && o.parent.remove(o));
+    for (const { mat, vc, list } of groups.values()) {
+      const m = new T.Mesh(merge(list, vc), mat);
+      m.matrixAutoUpdate = false;
+      m.receiveShadow = !!mat.isMeshToonMaterial;
+      m.castShadow = m.receiveShadow && !mat.polygonOffset;   // flat street paint casts nothing
+      root.add(m);
+    }
+    return groups.size;
+  };
+
+  // Merge a group's direct child meshes (and their outlines) into one colored mesh + one outline.
+  // Used for animated rigs: compact each limb group so a character costs a handful of draw calls.
+  CS.compact = (group, shadow = true) => {
+    const body = [], line = [], drop = [];
+    group.children.forEach(c => {
+      if (!c.isMesh || !plain(c.material)) return;
+      c.updateMatrix(); drop.push(c);
+      body.push(partOf(c, c.matrix));
+      c.children.forEach(o => { if (o.isMesh && o.material === CS.OUTLINE) { o.updateMatrix(); line.push({ geo: o.geometry, matrix: c.matrix.clone().multiply(o.matrix) }); } });
+    });
+    if (!drop.length) return group;
+    drop.forEach(c => group.remove(c));
+    const m = new T.Mesh(merge(body, true), VC()); m.castShadow = shadow; group.add(m);
+    if (line.length) group.add(new T.Mesh(merge(line, false), CS.OUTLINE));
+    return group;
+  };
+
   // Glowing neon sign texture. Vertical signs stack CJK characters top to bottom.
   CS.signTexture = (text, o = {}) => {
     const chars = [...text], vertical = !!o.vertical;

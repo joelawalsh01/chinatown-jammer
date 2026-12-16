@@ -140,6 +140,14 @@
     const o = { x, z, w, d: Lb, h: H, rot };
     solid(o, '#e9e2d6'); edgeRails(o, 'long');
   }
+  // Is a spot inside a lane that moving traffic uses?
+  function inTraffic(x, z) {
+    return (W.keepClear || []).some(k => {
+      const [ax, az] = k.a, dx = k.b[0] - ax, dz = k.b[1] - az, l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      return Math.hypot(x - ax - dx * t, z - az - dz * t) < k.r;
+    });
+  }
   function randomRamps(o) {
     const r = CS.rng(o.seed || 7), a = o.area || [-W.bounds, -W.bounds, W.bounds, W.bounds];
     let placed = 0, tries = 0;
@@ -152,7 +160,7 @@
       let ok = true;
       for (const lx of [-t.w / 2, 0, t.w / 2]) for (const lz of [-t.l / 2, 0, t.l / 2]) {
         const [px, pz] = toWorld(x, z, rot, lx, lz);
-        if (occupied(px, pz, 2.2)) ok = false;
+        if (occupied(px, pz, 2.2) || inTraffic(px, pz)) ok = false;
       }
       if (!ok) continue;
       fun ? funbox(x, z, rot, '#c792ea') : ramp(Object.assign({ x, z, rot }, t));
@@ -160,30 +168,12 @@
     }
   }
 
-  let winTex = {};
-  function windowTexture(night) {
-    const key = night ? 'n' : 'd';
-    if (winTex[key]) return winTex[key];
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const x = c.getContext('2d');
-    x.fillStyle = night ? '#000000' : '#ffffff'; x.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-      const lit = Math.random() < 0.55;
-      x.fillStyle = night ? (lit ? (Math.random() < 0.5 ? '#ffcf7a' : '#ff8fb8') : '#000') : '#3d4a66';
-      x.fillRect(i * 64 + 14, j * 64 + 12, 36, 38);
-      if (!night) { x.fillStyle = '#ffffff55'; x.fillRect(i * 64 + 16, j * 64 + 14, 10, 34); }
-    }
-    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping;
-    return (winTex[key] = t);
-  }
   function stripeTexture(a, b) {
     const c = document.createElement('canvas'); c.width = 64; c.height = 8;
     const x = c.getContext('2d');
     for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? b : a; x.fillRect(i * 8, 0, 8, 8); }
     return new T.CanvasTexture(c);
   }
-  const FACE = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
-
   function sign(text, color, vertical, w) {
     const { tex, aspect } = CS.signTexture(text, { color, vertical });
     const sw = vertical ? w * aspect : w, sh = vertical ? w : w / aspect;
@@ -191,74 +181,6 @@
     return m;
   }
   const NEON = ['#ff3b6b', '#39e6c0', '#ffd34d', '#5ab8ff', '#ff8a3d', '#c792ea'];
-
-  function building(b, pal) {
-    const r = CS.rng(b.seed || 3);
-    const winMat = CS.toon(b.color, { map: windowTexture(false) });
-    const map = winMat.map.clone(); map.needsUpdate = true;
-    map.repeat.set(Math.max(1, Math.round(Math.max(b.w, b.d) / 8)), Math.max(1, Math.round((b.h - 3.4) / 6)));
-    winMat.map = map;
-    if (pal.night) {
-      const em = windowTexture(true).clone(); em.needsUpdate = true; em.repeat.copy(map.repeat);
-      winMat.emissive = new T.Color('#ffffff'); winMat.emissiveMap = em; winMat.emissiveIntensity = 0.9;
-    }
-    const upper = add(CS.mesh(new T.BoxGeometry(b.w, b.h - 3.4, b.d), winMat, 0.1));
-    upper.position.set(b.x, 3.4 + (b.h - 3.4) / 2, b.z);
-    const shop = add(CS.box(b.w + 0.2, 3.4, b.d + 0.2, b.trim || '#c8232c', 0.1));
-    shop.position.set(b.x, 1.7, b.z);
-    addCol({ x: b.x, z: b.z, w: b.w + 0.2, d: b.d + 0.2, y0: 0, y1: b.h });
-    // ledge band
-    add(CS.at(CS.box(b.w + 0.5, 0.35, b.d + 0.5, '#f3e6c8', 0.05), b.x, 3.55, b.z));
-
-    const [fx, fz] = FACE[b.face || '+x'];
-    const half = fx ? b.w / 2 : b.d / 2, along = fx ? b.d : b.w;
-    const tx = fz, tz = -fx; // tangent along the facade
-    // shop window glow
-    const glass = new T.Mesh(new T.PlaneGeometry(along * 0.7, 2.1), new T.MeshBasicMaterial({ color: pal.night ? '#ffd88a' : '#2b3550' }));
-    glass.position.set(b.x + fx * (half + 0.12), 1.55, b.z + fz * (half + 0.12));
-    glass.lookAt(glass.position.x + fx, 1.55, glass.position.z + fz);
-    add(glass);
-
-    if (b.roof === 'pagoda') {
-      const rw = b.w / 2 + 0.9, rd = b.d / 2 + 0.9, rh = 2.6;
-      const geo = new T.ConeGeometry(1, rh, 4, 1); geo.rotateY(Math.PI / 4); geo.scale(rw * Math.SQRT2, 1, rd * Math.SQRT2);
-      add(CS.at(CS.mesh(geo, CS.pick(r, ['#1f8a6a', '#2f9e74', '#147a5c']), 0.12), b.x, b.h + rh / 2 + 0.3, b.z));
-      add(CS.at(CS.box(b.w + 1.9, 0.4, b.d + 1.9, '#c8232c', 0.08), b.x, b.h + 0.2, b.z));
-      add(CS.at(CS.mesh(new T.SphereGeometry(0.45, 10, 8), '#ffd34d', 0.05), b.x, b.h + rh + 0.4, b.z));
-    } else {
-      add(CS.at(CS.box(b.w + 0.3, 0.6, b.d + 0.3, '#efe4d0', 0.07), b.x, b.h + 0.3, b.z));
-      if (r() < 0.35) {
-        const tank = add(CS.mesh(new T.CylinderGeometry(1.2, 1.2, 2.2, 12), '#9a7b5f', 0.06));
-        tank.position.set(b.x + (r() - 0.5) * b.w * 0.4, b.h + 2.4, b.z + (r() - 0.5) * b.d * 0.4);
-        add(CS.at(CS.mesh(new T.ConeGeometry(1.3, 0.8, 12), '#7a5e46', 0.05), tank.position.x, b.h + 3.9, tank.position.z));
-      }
-    }
-    if (b.sign) {
-      const vertical = !/^[\x00-\x7F]+$/.test(b.sign) && r() < 0.7;
-      const s = sign(b.sign, CS.pick(r, NEON), vertical, vertical ? 1.7 : 3.2);
-      const off = (r() - 0.5) * along * 0.5;
-      if (vertical) { // blade sign sticking out from the facade
-        s.position.set(b.x + fx * (half + 1.1) + tx * off, 4.6 + (s.geometry.parameters.height / 2), b.z + fz * (half + 1.1) + tz * off);
-        s.lookAt(s.position.x + tx, s.position.y, s.position.z + tz);
-      } else {
-        s.position.set(b.x + fx * (half + 0.15) + tx * off * 0.3, Math.min(b.h - 1.5, 5.6), b.z + fz * (half + 0.15) + tz * off * 0.3);
-        s.lookAt(s.position.x + fx, s.position.y, s.position.z + fz);
-      }
-      add(s);
-    }
-    if (b.awning) {
-      const aw = along * 0.8, ad = 1.8, ay = 3.35;
-      const ax = b.x + fx * (half + ad / 2), az = b.z + fz * (half + ad / 2);
-      const st = stripeTexture(CS.pick(r, ['#c8232c', '#1f8a6a', '#2a6fb0', '#e0a82e']), '#fff6e6');
-      st.wrapS = T.RepeatWrapping; st.repeat.set(Math.round(aw / 2), 1);
-      const o = { x: ax, z: az, w: fx ? ad : aw, d: fx ? aw : ad, y0: ay, y1: ay + 0.3 };
-      const m = add(CS.mesh(new T.BoxGeometry(o.w, 0.3, o.d), CS.toon('#ffffff', { map: st }), 0.05));
-      m.position.set(ax, ay + 0.15, az);
-      addCol(o);
-      const ex = b.x + fx * (half + ad), ez = b.z + fz * (half + ad);
-      addRail([ex - tx * aw / 2, ay + 0.3, ez - tz * aw / 2], [ex + tx * aw / 2, ay + 0.3, ez + tz * aw / 2], { coins: true });
-    }
-  }
 
   function kiosk(k, pal) {
     const h = k.h || 3, rot = k.rot || 0;
@@ -374,17 +296,9 @@
     lanternPos.length = 0;
   }
 
-  function streetTex(pal) {
-    const c = document.createElement('canvas'); c.width = 64; c.height = 128;
-    const x = c.getContext('2d');
-    x.fillStyle = pal.street; x.fillRect(0, 0, 64, 128);
-    x.fillStyle = '#ffd34d'; x.fillRect(30, 0, 4, 64);
-    x.fillStyle = '#ffffffaa'; x.fillRect(2, 0, 2, 128); x.fillRect(60, 0, 2, 128);
-    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
-  }
   function street(s, pal) {
     const dx = s.x2 - s.x1, dz = s.z2 - s.z1, len = Math.hypot(dx, dz);
-    const tex = streetTex(pal); tex.repeat.set(1, len / 10);
+    const tex = CS.city.asphalt(pal, s.w).clone(); tex.needsUpdate = true; tex.repeat.set(1, len / 10);
     const m = add(new T.Mesh(new T.PlaneGeometry(s.w, len), CS.toon('#ffffff', { map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })));
     m.rotation.set(-Math.PI / 2, Math.atan2(dx, dz), 0, 'YXZ');
     m.position.set((s.x1 + s.x2) / 2, 0.03, (s.z1 + s.z2) / 2);
@@ -439,7 +353,7 @@
     }
     if (m.train !== false) {
       const cars = m.cars || 3, CL = 10, GAP = 0.9, TL = cars * CL + (cars - 1) * GAP;
-      const g = new T.Group(); add(g);
+      const g = new T.Group(); g.userData.dynamic = true; add(g);
       for (let i = 0; i < cars; i++) {
         const z = -TL / 2 + CL / 2 + i * (CL + GAP);
         g.add(CS.at(CS.box(3.1, 2.9, CL, '#f1f1ee', 0.08), 0, 1.75, z));
@@ -489,6 +403,7 @@
       const a = r() * Math.PI * 2, d = 260 + r() * 140;
       g.position.set(Math.cos(a) * d, 70 + r() * 50, Math.sin(a) * d);
       g.lookAt(0, g.position.y, 0);
+      g.userData.dynamic = true;
       add(g); W.anim.push(dt => { g.position.applyAxisAngle(new T.Vector3(0, 1, 0), dt * 0.004); });
     }
     void b;
@@ -515,6 +430,7 @@
       beam.position.y = 14; obj.add(beam);
     }
     if (def.kind === 'food') obj.scale.setScalar(1.25);
+    obj.userData.dynamic = true;
     obj.position.set(x, y, z);
     add(obj);
     W.pickups.push({ def, obj, x, y, z, ph: Math.random() * 6 });
@@ -542,18 +458,27 @@
   function buildLevel(def) {
     L = def;
     const pal = Object.assign({}, PALETTE, def.palette);
+    if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     scene = new T.Scene();
     scene.background = skyTexture(pal.skyTop, pal.skyBottom);
     scene.fog = new T.Fog(pal.fog, pal.fogNear, pal.fogFar);
     scene.add(new T.HemisphereLight(pal.hemiSky, pal.hemiGround, pal.hemiI));
+    // Hard-edged sun shadows; the shadow camera follows the action (see shadowFocus).
     const sun = new T.DirectionalLight(pal.sun, pal.sunI); sun.position.set(...pal.sunDir); scene.add(sun);
-    W = { colliders: [], rails: [], pickups: [], anim: [], trains: [], bounds: def.bounds || 120, pal };
-    winTex = {};
+    sun.castShadow = true;
+    Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 420 });
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.07;
+    scene.add(sun.target);
+    W = { colliders: [], rails: [], pickups: [], anim: [], trains: [], bounds: def.bounds || 120, pal,
+      sun, sunDir: new T.Vector3(...pal.sunDir).normalize() };
+    const api = { add, addCol, addRail, occupied, probe, sign, NEON, stripeTexture, W, player: () => P,
+      playing: () => state === 'play', sfx: n => CS.audio.sfx(n), bail: msg => doBail(msg) };
 
-    const ground = add(new T.Mesh(new T.PlaneGeometry(1400, 1400), CS.toon(pal.ground)));
+    const ground = add(new T.Mesh(new T.PlaneGeometry(1400, 1400), CS.city.groundMaterial(pal)));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.04;
     (def.streets || []).forEach(s => street(s, pal));
-    (def.buildings || []).forEach(b => building(b, pal));
+    (def.buildings || []).forEach(b => CS.city.building(b, pal, api));
     (def.metro ? [].concat(def.metro) : []).forEach(m => metro(m, pal));
     (def.gates || []).forEach(g => gate(g, pal));
     (def.dragonGates || []).forEach(dragonGate);
@@ -565,6 +490,8 @@
     (def.palms || []).forEach(([x, z, h]) => palm(x, z, h));
     (def.lanterns || []).forEach(lanternString);
     (def.ramps || []).forEach(r => r.type === 'funbox' ? funbox(r.x, r.z, r.rot || 0, r.color || '#c792ea') : ramp(r));
+    CS.city.dressStreets(def, pal, api);
+    CS.city.traffic(def, pal, api);
     if (def.randomRamps) randomRamps(def.randomRamps);
     flushLanterns(pal);
     backdrop(pal, def);
@@ -581,6 +508,9 @@
       });
     }
     if (def.randomPickups) randomPickups(def.randomPickups);
+    CS.city.pedestrians(def, pal, api);
+    // Merge every static mesh by material and map cell: thousands of props become a few hundred draw calls.
+    CS.batchStatic(scene);
 
     // particles
     const N = 160, pg = new T.BufferGeometry();
@@ -619,8 +549,9 @@
     const model = P && P.model ? P.model : null;
     if (model) scene.remove(model.root);
     const m = CS.makeSkater(L.skater);
+    m.root.traverse(o => { if (o.isMesh && o.material !== CS.OUTLINE) o.castShadow = true; });
     scene.add(m.root);
-    const shadow = add(new T.Mesh(new T.CircleGeometry(0.55, 20), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.35, depthWrite: false })));
+    const shadow = add(new T.Mesh(new T.CircleGeometry(0.55, 20), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.22, depthWrite: false })));
     shadow.rotation.x = -Math.PI / 2;
     const tools = W.pickups.filter(p => p.def.kind === 'tool').map(p => p.def);
     P = {
@@ -865,29 +796,53 @@
     }
   }
 
+  // Poses the jointed skater. Legs are set by hip and knee angles; the hips then drop so the
+  // lower skate stays on the ground, and the ankles keep the skates level.
   function animateSkater(dt) {
     const m = P.model;
     m.root.position.set(P.x, P.y, P.z);
     const pushing = P.grounded && K.KeyW && P.bail <= 0;
     P.stride += dt * (pushing ? 7 : 0);
-    const sw = pushing ? Math.sin(P.stride) * 0.55 : 0;
-    const lerp = (a, b, k) => a + (b - a) * Math.min(1, k * dt);
-    let legX = 0, crouch = 0, lean = 0;
-    if (P.grind) { crouch = 0.18; m.legL.rotation.x = lerp(m.legL.rotation.x, -0.5, 14); m.legR.rotation.x = lerp(m.legR.rotation.x, 0.6, 14); m.pivot.rotation.z = Math.sin(P.grind.time * 9) * 0.06; }
-    else if (!P.grounded) { legX = (Math.abs(P.flip) > 0.3 || Math.abs(P.spin) > 0.3) ? -0.9 : -0.35; m.legL.rotation.x = lerp(m.legL.rotation.x, legX, 10); m.legR.rotation.x = lerp(m.legR.rotation.x, legX, 10); }
-    else { m.legL.rotation.x = lerp(m.legL.rotation.x, sw, 12); m.legR.rotation.x = lerp(m.legR.rotation.x, -sw, 12); crouch = K.KeyS ? 0.12 : 0.04; lean = -((K.KeyA ? 1 : 0) - (K.KeyD ? 1 : 0)) * 0.18 * Math.min(1, P.speed / 10); }
-    m.armL.rotation.x = lerp(m.armL.rotation.x, P.grind ? -1.2 : -sw * 0.8, 10);
-    m.armR.rotation.x = lerp(m.armR.rotation.x, P.grind ? 0.9 : sw * 0.8, 10);
-    m.armL.rotation.z = lerp(m.armL.rotation.z, P.grounded ? 0.22 : 1.1, 8);
-    m.armR.rotation.z = lerp(m.armR.rotation.z, P.grounded ? -0.22 : -1.1, 8);
-    m.pivot.position.y = 0.95 - crouch;
+    const sw = pushing ? Math.sin(P.stride) * 0.5 : 0;
+    const k = (a, b, r) => a + (b - a) * Math.min(1, r * dt);
+    const steer = (K.KeyA ? 1 : 0) - (K.KeyD ? 1 : 0);
+    const trick = Math.abs(P.flip) > 0.3 || Math.abs(P.spin) > 0.3;
+    // [hipL, kneeL, hipR, kneeR, torso lean, shoulder swing L, R, arm spread, elbow]
+    let pose;
+    if (P.grind) pose = [-0.55, 0.5, 0.35, 1.1, 0.22, -1.0, 0.8, 1.15, -0.35];
+    else if (!P.grounded) pose = trick ? [-1.05, 1.7, -1.05, 1.7, 0.45, -0.6, -0.6, 0.5, -1.2] : [-0.5, 0.95, -0.35, 1.05, 0.25, -0.3, -0.3, 1.0, -0.4];
+    else if (K.KeyS && P.speed > 1) pose = [-0.65, 1.1, 0.25, 1.0, 0.15, -0.4, -0.4, 0.55, -0.6];
+    else pose = [-0.32 + sw, 0.62 + Math.max(0, sw) * 0.5, -0.32 - sw, 0.62 + Math.max(0, -sw) * 0.5,
+      0.3 + (pushing ? 0.12 : 0), -sw * 1.1, sw * 1.1, 0.22, -0.55];
+    const r = 12;
+    m.legL.rotation.x = k(m.legL.rotation.x, pose[0], r); m.kneeL.rotation.x = k(m.kneeL.rotation.x, pose[1], r);
+    m.legR.rotation.x = k(m.legR.rotation.x, pose[2], r); m.kneeR.rotation.x = k(m.kneeR.rotation.x, pose[3], r);
+    m.ankleL.rotation.x = -(m.legL.rotation.x + m.kneeL.rotation.x);
+    m.ankleR.rotation.x = -(m.legR.rotation.x + m.kneeR.rotation.x);
+    m.torso.rotation.x = k(m.torso.rotation.x, pose[4], 8);
+    m.armL.rotation.x = k(m.armL.rotation.x, pose[5], 10); m.armR.rotation.x = k(m.armR.rotation.x, pose[6], 10);
+    m.armL.rotation.z = k(m.armL.rotation.z, pose[7], 8); m.armR.rotation.z = k(m.armR.rotation.z, -pose[7], 8);
+    m.elbowL.rotation.x = k(m.elbowL.rotation.x, pose[8], 10); m.elbowR.rotation.x = k(m.elbowR.rotation.x, pose[8], 10);
+    // braid trails behind with speed and bounces in the air
+    const tt = performance.now() / 1000;
+    m.pony.rotation.x = k(m.pony.rotation.x, 0.15 + Math.min(P.speed, 20) * 0.04 - (P.grounded ? 0 : P.vy * 0.04) + Math.sin(tt * 7) * 0.05, 6);
+    m.pony.rotation.z = k(m.pony.rotation.z, steer * 0.35 * Math.min(1, P.speed / 8), 5);
+    // wheels roll
+    const roll = (P.grounded || P.grind ? P.speed : 0) * dt / 0.062;
+    m.wheels.forEach(w => { w.rotation.x += roll; });
+    // drop the hips so the lower skate touches down
+    const ext = (a, b) => 0.38 * Math.cos(a) + 0.3 * Math.cos(a + b) + 0.24;
+    const hipY = 0.03 + Math.max(ext(m.legL.rotation.x, m.kneeL.rotation.x), ext(m.legR.rotation.x, m.kneeR.rotation.x));
+    const lean = P.grounded && !P.grind ? -steer * 0.2 * Math.min(1, P.speed / 10) : 0;
+    m.pivot.position.y = hipY;
     m.root.rotation.order = 'YXZ';
     if (P.bail > 0) {
-      const k = Math.min(1, (1.3 - P.bail) * 6);
-      m.root.rotation.set(0, P.heading, 0); m.pivot.rotation.set(-k * Math.PI / 2, 0, 0); m.pivot.position.y = 0.95 - k * 0.7;
+      const b = Math.min(1, (1.3 - P.bail) * 6);
+      m.root.rotation.set(0, P.heading, 0); m.pivot.rotation.set(-b * Math.PI / 2, 0, 0); m.pivot.position.y = hipY - b * 0.7;
     } else {
       m.root.rotation.set(0, P.heading + P.spin, 0);
-      m.pivot.rotation.x = P.flip; if (!P.grind) m.pivot.rotation.z = lerp(m.pivot.rotation.z, lean, 8);
+      m.pivot.rotation.x = P.flip;
+      m.pivot.rotation.z = P.grind ? Math.sin(P.grind.time * 9) * 0.06 : k(m.pivot.rotation.z, lean, 8);
     }
     const g = P.grind ? P.y : probe(P.x, P.z, P.y + 0.1, 0.1).h;
     P.shadow.position.set(P.x, g + 0.04, P.z);
@@ -1000,11 +955,21 @@
         cam.lookAt(c.x, 3, c.z);
         if (P) animateSkater(dt);
       }
+      if (state === 'play' || state === 'pause') shadowFocus(P.x, P.z);
+      else { const c = L.menuCam || L.spawn; shadowFocus(c.x, c.z); }
       updatePickups(dt, t);
       updateParticles(dt);
       R.render(scene, cam);
     }
     for (const k in KP) delete KP[k];
+  }
+
+  // Keep the sun's shadow box centred on what the camera sees.
+  function shadowFocus(x, z) {
+    const s = W.sun, d = W.sunDir;
+    x = Math.round(x); z = Math.round(z);
+    s.target.position.set(x, 0, z);
+    s.position.set(x + d.x * 200, d.y * 200, z + d.z * 200);
   }
 
   function onKey(e, down) {
@@ -1022,6 +987,8 @@
     boot() {
       R = new T.WebGLRenderer({ canvas: $('game'), antialias: true });
       R.setPixelRatio(Math.min(devicePixelRatio, 2));
+      R.shadowMap.enabled = true;
+      R.shadowMap.type = T.PCFShadowMap;
       cam = new T.PerspectiveCamera(70, 1, 0.1, 1500);
       clock = new T.Clock();
       const resize = () => { R.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
@@ -1050,7 +1017,8 @@
     next() { this.start(Math.min(LI + 1, CS.levels.length - 1)); },
     replay() { this.start(LI); },
     keep() { $('results').hidden = true; state = 'play'; L = Object.assign({}, L, { timeLimit: 0 }); $('timer').hidden = true; },
-    step(dt, n = 1) { for (let i = 0; i < n; i++) { updateTrains(dt); if (state === 'play') update(dt); updatePickups(dt, i * dt); for (const k in KP) delete KP[k]; } },
+    step(dt, n = 1) { for (let i = 0; i < n; i++) { updateTrains(dt); W.anim.forEach(f => f(dt)); if (state === 'play') update(dt); updatePickups(dt, i * dt); for (const k in KP) delete KP[k]; } },
+    world: () => W,
     // Dev hooks (used for headless testing; handy from the console too)
     debugSet(o) { Object.assign(P, o); if (o.y == null && o.x != null) P.y = probe(P.x, P.z, 50, 0.1).h; camYaw = P.heading; camSnap = true; },
     scene: () => scene,

@@ -39,11 +39,11 @@
     skyline: { dir: [0, -1] },
 
     streets: [
-      { x1: 0, z1: -125, x2: 0, z2: 125, w: 14 },     // Broadway
-      { x1: -60, z1: -125, x2: -60, z2: 125, w: 12 }, // Hill St
-      { x1: 78, z1: -125, x2: 78, z2: 125, w: 12 },   // Spring St
-      { x1: -125, z1: -60, x2: 125, z2: -60, w: 12 }, // College St
-      { x1: -125, z1: 55, x2: 125, z2: 55, w: 12 },   // Bernard St
+      { x1: 0, z1: -125, x2: 0, z2: 125, w: 14, name: 'N BROADWAY' },
+      { x1: -60, z1: -125, x2: -60, z2: 125, w: 12, name: 'HILL ST' },
+      { x1: 78, z1: -125, x2: 78, z2: 125, w: 12, name: 'SPRING ST' },
+      { x1: -125, z1: -60, x2: 125, z2: -60, w: 12, name: 'COLLEGE ST' },
+      { x1: -125, z1: 55, x2: 125, z2: 55, w: 12, name: 'BERNARD ST' },
     ],
     buildings: rows.flat(),
 

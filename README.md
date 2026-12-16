@@ -38,9 +38,11 @@ Tricks chain into a combo. The multiplier is the number of tricks in the chain, 
 ```
 index.html                         page, HUD and menus; lists the level scripts
 css/style.css
-js/core.js                         namespace, registries, cel-shading helpers, level kit
+js/core.js                         namespace, registries, cel-shading helpers, mesh batching, level kit
 js/items.js                        pickups: money, tools, food power-ups
-js/models.js                       the derby skater
+js/models.js                       the derby skater (jointed rig: knees, elbows, braid, spinning wheels)
+js/city.js                         city detail: facades, storefronts, rooftops, curbs, crosswalks,
+                                   traffic signals, street furniture, parked cars, traffic, pedestrians
 js/audio.js                        procedural music and sound effects
 js/engine.js                       world builder, physics, tricks, grinding, train, HUD
 js/main.js                         boot
@@ -64,8 +66,8 @@ A level is one object passed to `CS.registerLevel({...})`. Every field is option
 | `menuCam` | `{ x, z, r, y }`: orbit center, radius and height for the title screen |
 | `palette` | Colors and lighting, e.g. `skyTop`, `skyBottom`, `fog`, `fogNear`, `fogFar`, `ground`, `street`, `sunDir`, `night: true` (lit windows and glowing lanterns) |
 | `skater` | Kit colors, e.g. `{ jersey, number, socks, wheels, helmet, star }` |
-| `streets` | `{ x1, z1, x2, z2, w }` asphalt strips with lane markings |
-| `buildings` | `{ x, z, w, d, h, color, trim, roof: 'pagoda' \| 'flat', face: '+x' \| '-x' \| '+z' \| '-z', sign, awning }`. Use `CS.kit.buildingRow(...)` to generate a whole block |
+| `streets` | `{ x1, z1, x2, z2, w, name, cars, props, carChance }` asphalt strips with lane markings. Each street is dressed automatically: curbs, crosswalks and signals where streets cross, lamps and furniture on the sidewalks, and parked cars along the curbs. `name` goes on the street signs, `cars: false` closes it to traffic (no cars or signals, and people walk in the road), `props: false` leaves its sidewalks bare |
+| `buildings` | `{ x, z, w, d, h, color, trim, roof: 'pagoda' \| 'flat', face: '+x' \| '-x' \| '+z' \| '-z', sign, awning, style }`. `style` 0–5 picks the window design (sash, arched, paired, ribbon, modern grid, shuttered); leave it out for a random one. Storefronts, fire escapes, AC units and rooftop clutter come from the building's `seed`. Use `CS.kit.buildingRow(...)` to generate a whole block |
 | `kiosks` | Market stalls `{ x, z, w, d, rot, color, trim, sign }`. Their roof edges are grindable |
 | `boxes` | Ledges, planters, benches `{ x, z, w, d, h, y, rot, color, grind: 'long' \| 'all' }` |
 | `rails` | Free-standing rails `{ a: [x, y, z], b: [x, y, z] }`. Sloped rails are fine |
@@ -80,6 +82,9 @@ A level is one object passed to `CS.registerLevel({...})`. Every field is option
 | `pickups` | `{ type, x, z, y? }`. Leave out `y` to place the pickup just above whatever surface is there |
 | `randomPickups` | `{ seed, coin, cash, hongbao, food }`: counts to scatter |
 | `railCoins` | `false` turns off the automatic coin lines along rails |
+| `traffic` | How many cars and buses drive the streets (default 14; `0` for none). They loop each street, U-turning at the ends, queue, stop at red lights and brake for you. You can ride on their roofs; if one hits you, you bail. Streets with `cars: false` get no traffic |
+| `pedestrians` | How many people walk the sidewalks (default 24): shoppers, tourists, teens, kids and elders with canes. They hop out of the way if you skate past fast |
+| `dressing` | `false` turns off all the automatic street dressing and pedestrians |
 
 Every `tool` pickup in a level is a goal. Place as many as you like.
 
